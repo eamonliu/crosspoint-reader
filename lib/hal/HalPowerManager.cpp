@@ -19,8 +19,11 @@
 #include <driver/gpio.h>
 #endif
 
-#if FREEINK_DEVICE_PAPERMONO
+#if FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERDIY
 #include <M5Pm1.h>
+#endif
+#if FREEINK_DEVICE_PAPERDIY
+#include <PaperDiyBoard.h>
 #endif
 
 HalPowerManager powerManager;  // Singleton instance
@@ -140,10 +143,13 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
   // guarantees that ordering).
   freeink::PowerManager::powerDownRailsForSleep();
 
-#if FREEINK_DEVICE_PAPERMONO
+#if FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERDIY
   // Its power button is behind the M5PM1 PMIC rather than an ESP GPIO, so
   // normal GPIO deep sleep would have no wake source. Ask the PMIC to shut the
   // device down; a button click then restarts it through a cold boot.
+#if FREEINK_DEVICE_PAPERDIY
+  freeink::paperdiy::setEpdPower(false);
+#endif
   if (freeink::m5pm1::requestShutdown()) {
     delay(1000);  // allow the PMIC firmware time to drop power
   }
