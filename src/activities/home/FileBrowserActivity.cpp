@@ -19,6 +19,7 @@
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
+#include "components/themes/inkdesk/InkDeskChrome.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
@@ -628,11 +629,22 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   // deepest directory stays visible.
   {
     const int pathLineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(pathLineHeight + metrics.verticalSpacing));
-    screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));
+    const fui::Rect rawBand = screen.takeBottom(static_cast<int16_t>(pathLineHeight + metrics.verticalSpacing));
+    fui::Rect band = rawBand;
+    if (GUI.isInkDesk()) {
+      const int16_t winInnerX = static_cast<int16_t>(inkdesk::kDeskInsetX + inkdesk::kWindowBorder);
+      const int16_t winInnerW =
+          static_cast<int16_t>(renderer.getScreenWidth() - 2 * inkdesk::kDeskInsetX - inkdesk::kWindowShadow -
+                               2 * inkdesk::kWindowBorder);
+      band.x = winInnerX;
+      band.width = winInnerW;
+    }
+    screen.target().fill(fui::Rect{band.x, band.y, band.width, static_cast<int16_t>(GUI.isInkDesk() ? 2 : 3)},
+                         fui::Paint::solid(fui::Color::Black));
     const int pathY =
         band.y + metrics.verticalSpacing / 2 + (band.height - metrics.verticalSpacing / 2 - pathLineHeight) / 2;
-    const int pathMaxWidth = band.width - metrics.contentSidePadding * 2;
+    const int sidePad = GUI.isInkDesk() ? 12 : metrics.contentSidePadding;
+    const int pathMaxWidth = band.width - sidePad * 2;
     const char* pathStr = basepath.c_str();
     const char* pathDisplay = pathStr;
     char leftTruncBuf[256];
@@ -650,7 +662,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
       snprintf(leftTruncBuf, sizeof(leftTruncBuf), "%s%s", ellipsis, p);
       pathDisplay = leftTruncBuf;
     }
-    renderer.drawText(SMALL_FONT_ID, band.x + metrics.contentSidePadding, pathY, pathDisplay);
+    renderer.drawText(SMALL_FONT_ID, band.x + sidePad, pathY, pathDisplay);
   }
 
   if (files.empty()) {

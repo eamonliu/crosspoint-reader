@@ -24,9 +24,13 @@
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
+#include "activities/settings/AboutActivity.h"
 #include "components/UITheme.h"
+#include "components/themes/inkdesk/InkDeskHomeUi.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
+
+extern void requestSystemSleep();
 
 int HomeActivity::getMenuItemCount() const {
   int count = 4;  // File Browser, Library, File transfer, Settings
@@ -291,12 +295,42 @@ void HomeActivity::onEnter() {
                                                             : CoverGridHomeUi::SlotTab::NONE,
                        hasContinueReading);
   } else if (hasContinueReading &&
-             (SETTINGS.uiTheme == CrossPointSettings::LYRA || SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
+             (GUI.isInkDesk() || SETTINGS.uiTheme == CrossPointSettings::LYRA ||
+              SETTINGS.uiTheme == CrossPointSettings::COVER_GRID)) {
     continueReadingProgress = loadBookProgress(recentBooks.front().path);
   }
 
-  const auto base = static_cast<int>(recentBooks.size());
-  selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+  if (GUI.isInkDesk()) {
+    switch (initialMenuItem) {
+      case HomeMenuItem::LIBRARY:
+        selectorIndex = 1;
+        break;
+      case HomeMenuItem::FILE_BROWSER:
+        selectorIndex = 2;
+        break;
+      case HomeMenuItem::FILE_TRANSFER:
+        selectorIndex = 3;
+        break;
+      case HomeMenuItem::PLUGINS:
+      case HomeMenuItem::OPDS_BROWSER:
+        selectorIndex = 4;
+        break;
+      case HomeMenuItem::SETTINGS_MENU:
+        selectorIndex = 5;
+        break;
+      default:
+        selectorIndex = hasContinueReading ? 0 : 1;
+        break;
+    }
+    inkdeskTailFrame.store(0, std::memory_order_relaxed);
+    inkdeskTailOnlyUpdate.store(false, std::memory_order_relaxed);
+    const unsigned long now = millis();
+    inkdeskTailNextMs = now + 1800UL;
+    inkdeskTailActiveUntilMs = now + 30000UL;
+  } else {
+    const auto base = static_cast<int>(recentBooks.size());
+    selectorIndex = initialMenuItem == HomeMenuItem::NONE ? 0 : base + menuItemToIndex(initialMenuItem, slotItem());
+  }
 
   // Trigger first update
   requestUpdate();
@@ -349,6 +383,135 @@ void HomeActivity::freeCoverBuffer() {
 }
 
 void HomeActivity::loop() {
+  if (GUI.isInkDesk()) {
+    auto resetTailAfterInteraction = [this] {
+      inkdeskTailOnlyUpdate.store(false, std::memory_order_release);
+      const unsigned long now = millis();
+      inkdeskTailNextMs = now + 1800UL;
+      inkdeskTailActiveUntilMs = now + 30000UL;
+    };
+
+    auto activateInkDesk = [this, &resetTailAfterInteraction] {
+      resetTailAfterInteraction();
+      switch (selectorIndex) {
+        case 0:
+          if (!recentBooks.empty()) {
+            onRecentBookSelected(recentBooks[0].path);
+          } else {
+            onLibraryOpen();
+          }
+          break;
+        case 1:
+          onLibraryOpen();
+          break;
+        case 2:
+          onFileBrowserOpen();
+          break;
+        case 3:
+          onFileTransferOpen();
+          break;
+        case 4:
+          if (slotItem() == HomeMenuItem::PLUGINS) {
+            onPluginsOpen();
+          } else if (slotItem() == HomeMenuItem::OPDS_BROWSER) {
+            onOpdsBrowserOpen();
+          } else {
+            auto about = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput);
+            if (about) {
+              startActivityForResult(std::move(about), [this](const ActivityResult&) {
+                inkdeskTailFrame.store(0, std::memory_order_relaxed);
+                inkdeskTailOnlyUpdate.store(false, std::memory_order_release);
+                const unsigned long now = millis();
+                inkdeskTailNextMs = now + 1800UL;
+                inkdeskTailActiveUntilMs = now + 30000UL;
+                requestUpdate();
+              });
+            }
+          }
+          break;
+        case 5:
+          onSettingsOpen();
+          break;
+        case 6:
+          requestSystemSleep();
+          break;
+        default:
+          break;
+      }
+    };
+
+    int tapX = 0;
+    int tapY = 0;
+    if (mappedInput.wasScreenTapped(tapX, tapY)) {
+      const int hit = inkdesk::hitTestDesktopHome(renderer, tapX, tapY);
+      if (hit >= 0 && hit < inkdesk::kDesktopTotalItems) {
+        selectorIndex = hit;
+        activateInkDesk();
+        return;
+      }
+    }
+
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      activateInkDesk();
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back) && hasContinueReading && !recentBooks.empty()) {
+      resetTailAfterInteraction();
+      onRecentBookSelected(recentBooks[0].path);
+      return;
+    }
+
+    // Left/Right walk all 7 desktop slots sequentially; Up/Down jump rows when horizontal
+    // keys exist, or walk sequentially on 2-button devices (e.g. PaperDIY) so every slot is reachable.
+    bool navigated = false;
+    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Right}, [this, &navigated] {
+      selectorIndex = (selectorIndex + 1) % inkdesk::kDesktopTotalItems;
+      navigated = true;
+    });
+    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Left}, [this, &navigated] {
+      selectorIndex = (selectorIndex - 1 + inkdesk::kDesktopTotalItems) % inkdesk::kDesktopTotalItems;
+      navigated = true;
+    });
+    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Down}, [this, &navigated] {
+      if (BoardConfig::hasHorizontalKeys()) {
+        static constexpr int kDownMap[inkdesk::kDesktopTotalItems] = {1, 4, 5, 6, 0, 0, 0};
+        selectorIndex = kDownMap[selectorIndex];
+      } else {
+        selectorIndex = (selectorIndex + 1) % inkdesk::kDesktopTotalItems;
+      }
+      navigated = true;
+    });
+    buttonNavigator.onPressAndContinuous({MappedInputManager::Button::Up}, [this, &navigated] {
+      if (BoardConfig::hasHorizontalKeys()) {
+        static constexpr int kUpMap[inkdesk::kDesktopTotalItems] = {4, 0, 0, 0, 1, 2, 3};
+        selectorIndex = kUpMap[selectorIndex];
+      } else {
+        selectorIndex = (selectorIndex - 1 + inkdesk::kDesktopTotalItems) % inkdesk::kDesktopTotalItems;
+      }
+      navigated = true;
+    });
+    if (navigated) {
+      resetTailAfterInteraction();
+      requestUpdate();
+      return;
+    }
+
+    // Gentle partial-window cat-tail swish while active on the Home desktop (light mode only).
+    if (firstRenderDone && recentsLoaded && !recentsLoading && !display.isInverted()) {
+      const unsigned long now = millis();
+      const uint8_t curFrame = inkdeskTailFrame.load(std::memory_order_relaxed);
+      const bool withinActiveWindow = static_cast<int32_t>(inkdeskTailActiveUntilMs - now) > 0;
+      if ((withinActiveWindow || curFrame != 0) && static_cast<int32_t>(now - inkdeskTailNextMs) >= 0) {
+        const uint8_t nextFrame = static_cast<uint8_t>((curFrame + 1) % inkdesk_art::kTailFrameCount);
+        inkdeskTailFrame.store(nextFrame, std::memory_order_release);
+        inkdeskTailOnlyUpdate.store(true, std::memory_order_release);
+        inkdeskTailNextMs = now + (nextFrame == 0 ? 2400UL : 340UL);
+        requestUpdate();
+      }
+    }
+    return;
+  }
+
   const int menuCount = getMenuItemCount();
   const auto& metrics = UITheme::getInstance().getMetrics();
 
@@ -513,6 +676,40 @@ void HomeActivity::render(RenderLock&&) {
   // self-insets in drawHeader, so only the cover/menu need it here.
   const Rect content = UITheme::getInstance().getContentArea(renderer);
 
+  if (GUI.isInkDesk()) {
+    const bool tailOnly = inkdeskTailOnlyUpdate.exchange(false, std::memory_order_acq_rel);
+    const int tailFrame = static_cast<int>(inkdeskTailFrame.load(std::memory_order_acquire));
+    if (tailOnly && firstRenderDone && recentsLoaded && !display.isInverted()) {
+      const Rect tailRect = inkdesk::renderDesktopCatTail(renderer, tailFrame);
+      renderer.displayWindow(tailRect.x, tailRect.y, tailRect.width, tailRect.height);
+      return;
+    }
+    renderer.clearScreen();
+    const char* slot4Label = "About";
+    const inkdesk_art::MaskedIcon* slot4Icon = &inkdesk_art::kIconAbout;
+    if (slotItem() == HomeMenuItem::PLUGINS) {
+      slot4Label = "Plugins";
+      slot4Icon = &inkdesk_art::kIconList;
+    } else if (slotItem() == HomeMenuItem::OPDS_BROWSER) {
+      slot4Label = "OPDS";
+      slot4Icon = &inkdesk_art::kIconBookmark;
+    }
+    const inkdesk::DesktopAppEntry desktopApps[inkdesk::kDesktopAppCount] = {
+        {"Library", &inkdesk_art::kIconShelf}, {"Files", &inkdesk_art::kIconFolder},
+        {"Transfer", &inkdesk_art::kIconWifi}, {slot4Label, slot4Icon},
+        {"Settings", &inkdesk_art::kIconSettings}, {"Sleep", &inkdesk_art::kIconSleep},
+    };
+    inkdesk::renderDesktopHome(renderer, recentBooks, continueReadingProgress, selectorIndex, desktopApps,
+                               display.isInverted() ? 0 : tailFrame);
+    renderer.displayBuffer(cleanInitialRefresh && !firstRenderDone ? HalDisplay::HALF_REFRESH
+                                                                   : HalDisplay::FAST_REFRESH);
+    firstRenderDone = true;
+    if (!recentsLoaded && !recentsLoading) {
+      recentsLoading = true;
+      loadRecentCovers(metrics.homeCoverHeight);
+    }
+    return;
+  }
   renderer.clearScreen();
   if (coverGridUi) {
     const auto drawGrid = [&] {

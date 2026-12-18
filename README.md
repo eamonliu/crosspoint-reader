@@ -1,4 +1,54 @@
-# CrossPoint Reader
+# CrossPoint Reader — InkDesk Edition
+
+**CrossPoint Reader — InkDesk Edition** is a fork of [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) that brings a retro **Classic Macintosh System 1–7 ("InkDesk")** 1-bit pixel UI to ESP32 e-paper readers, along with full hardware support for the **M5Stack PaperDIY Complete Kit (SKU: K159-B)** and the **Xteink** e-reader lineup.
+
+### Highlights
+
+- **Authentic Retro Macintosh UI ("InkDesk")**: 1-bit Classic Mac pixel typography (**Chicago**, **Geneva**, **Monaco**), stippled desktop backdrop, striped window title bars with hard drop shadows, modal dialogs, classic boot splash, and an illustrated desk sleep screen.
+- **Interactive Desktop Home**: Top menu bar (Happy Mac icon, clock, battery gauge), 2× pixel-art desk illustration with a gentle partial-refresh cat-tail animation, a *Continue Reading* window with cover art & progress meter, and a 3×2 Finder desktop icon grid.
+- **M5Stack PaperDIY Complete Kit Port**: Full support for the ESP32-S3R8 + 4.7″ 960×540 ET047TC1 8-bit parallel e-paper display (`LgfxEpdDriver` / `M5GFX`), M5PM1 power management IC (I2C battery voltage, charging status, EPD power rail, power button & shutdown), SPI microSD + USB-MSC, and two-button (`DigitalTwoButton`) navigation.
+- **Full Xteink Family Support**: Preconfigured InkDesk builds for **Xteink X3 & X4** (ESP32-C3), **Xteink X4 Classic** (ESP32-S3 buttons-only), and **Xteink X4 Pro** (ESP32-S3 with GT911 touchscreen tap support on the InkDesk desktop + frontlight).
+
+### InkDesk UI Preview
+
+| Desktop Home | Library | File Browser | Reader |
+| :---: | :---: | :---: | :---: |
+| ![Desktop Home](./docs/images/inkdesk/01-desktop-home.png) | ![Library](./docs/images/inkdesk/02-library.png) | ![File Browser](./docs/images/inkdesk/03-files.png) | ![Reader](./docs/images/inkdesk/04-reader.png) |
+
+| Reader Menu | Settings | Wi-Fi Transfer | Sleep Screen |
+| :---: | :---: | :---: | :---: |
+| ![Reader Menu](./docs/images/inkdesk/05-reader-menu.png) | ![Settings](./docs/images/inkdesk/06-settings.png) | ![Wi-Fi Transfer](./docs/images/inkdesk/07-wifi-transfer.png) | ![Sleep Screen](./docs/images/inkdesk/08-sleep.png) |
+
+### Supported Devices & Prebuilt Firmware
+
+Download prebuilt binaries from the [Releases](https://github.com/eamonliu/crosspoint-reader/releases) page:
+
+| Device | MCU & Display | PlatformIO Env | SD Card / OTA Update | USB Full Flash (`0x0000`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **M5Stack PaperDIY Complete Kit** | ESP32-S3R8, 4.7″ 960×540 ET047TC1 (parallel) | `paperdiy` | `M5Stack_PaperDIY.bin` | `M5Stack_PaperDIY.factory.bin` |
+| **Xteink X3 & Xteink X4** | ESP32-C3, 792×528 (X3) / 800×480 (X4) | `default` | `Xteink_X3_X4.bin` | `Xteink_X3_X4.factory.bin` |
+| **Xteink X4 Classic (X4C)** | ESP32-S3, 800×480 (buttons-only) | `x4c` | `Xteink_X4_Classic.bin` | `Xteink_X4_Classic.factory.bin` |
+| **Xteink X4 Pro** | ESP32-S3, 800×480 + GT911 touch + frontlight | `x4pro` | `Xteink_X4_Pro.bin` | `Xteink_X4_Pro.factory.bin` |
+
+> **USB-locked Xteink devices**: Use the plain `*.bin` app image (not `*.factory.bin`) when updating via SD card (`Settings → System → SD Card Firmware Update`).
+
+### Building from Source
+
+```bash
+git clone --recursive https://github.com/eamonliu/crosspoint-reader.git
+cd crosspoint-reader
+git checkout feat/inkdesk-mac-ui
+
+# Build for your target device:
+pio run -e paperdiy   # M5Stack PaperDIY Complete Kit
+pio run -e x4pro      # Xteink X4 Pro
+pio run -e x4c        # Xteink X4 Classic
+pio run -e default    # Xteink X3 & X4 (ESP32-C3)
+```
+
+---
+
+## Upstream CrossPoint Reader
 
 [![Fund contributors](https://img.shields.io/badge/%F0%9F%91%91_Fund_contributors-royalty.dev-BB953A?style=for-the-badge&labelColor=1a1a1a)](https://app.royalty.dev/crosspoint-reader/crosspoint-reader)
 

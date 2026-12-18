@@ -11,6 +11,7 @@
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/themes/inkdesk/InkDeskChrome.h"
 
 // Modal option picker drawn over the current screen (no clear) via
 // fui::optionDialog. Touch hit-testing is the SDK's InteractionBuffer: each
@@ -195,8 +196,10 @@ class OptionPopup {
     const int count = static_cast<int>(ownedStrings.size());
     fui::DialogOption options[MAX_VISIBLE_OPTIONS];
 
+    const bool inkdeskMode = GUI.isInkDesk();
     fui::OptionDialogProps props;
-    props.title = title.empty() ? nullptr : title.c_str();
+    // In InkDesk mode the title lives in the Classic Mac striped window title bar above the dialog body.
+    props.title = (!inkdeskMode && !title.empty()) ? title.c_str() : nullptr;
     props.headline = headline.empty() ? nullptr : headline.c_str();
     if (!message.empty()) {
       props.message = message.c_str();
@@ -223,17 +226,23 @@ class OptionPopup {
     const int16_t innerPadding = static_cast<int16_t>(metrics.optionPopupInnerPadding);
     props.padding = fui::Insets{innerPadding, innerPadding, innerPadding, innerPadding};
     props.gap = static_cast<int16_t>(metrics.optionPopupItemSpacing);
-    // Rounded invert-fill themes use a black pill, not the default gray focus cursor.
-    if (theme.listSelectionStyle == fui::SelectionStyle::InvertFill && theme.listRowRadius > 0) {
+    // Solid black invert-fill focus for InkDesk and rounded invert-fill themes.
+    if (inkdeskMode || (theme.listSelectionStyle == fui::SelectionStyle::InvertFill && theme.listRowRadius > 0)) {
       props.buttonStyles = fui::defaultButtonStyles();
       props.buttonStyles.focused = props.buttonStyles.selected;
-      fui::setStyleRadius(props.buttonStyles, theme.listRowRadius);
+      fui::setStyleRadius(props.buttonStyles, inkdeskMode ? 0 : theme.listRowRadius);
     }
     // defaultPopupStyles() has no border, so opt in using the per-theme frame metrics.
     props.styles = fui::defaultPopupStyles();
-    props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
-    props.styles.normal.borderWidth = static_cast<uint8_t>(metrics.popupFrameThickness);
-    props.styles.normal.radius = static_cast<uint8_t>(metrics.popupCornerRadius);
+    if (inkdeskMode) {
+      props.styles.normal.border = fui::Paint::none();
+      props.styles.normal.borderWidth = 0;
+      props.styles.normal.radius = 0;
+    } else {
+      props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
+      props.styles.normal.borderWidth = static_cast<uint8_t>(metrics.popupFrameThickness);
+      props.styles.normal.radius = static_cast<uint8_t>(metrics.popupCornerRadius);
+    }
     props.styles.selected = props.styles.normal;
     props.styles.focused = props.styles.normal;
     props.styles.active = props.styles.normal;
@@ -249,7 +258,8 @@ class OptionPopup {
     const int16_t width =
         fui::clampI16(std::min<int>(screen.width * 3 / 4, screen.width - metrics.optionPopupDialogSideMargin * 2));
     const int singleOptionHeight = fui::optionDialogHeight(target, props, width);
-    const int maxHeight = screen.height - metrics.optionPopupDialogSideMargin * 2;
+    const int titleBarH = inkdeskMode ? (inkdesk::kWindowTitleHeight + inkdesk::kWindowBorder) : 0;
+    const int maxHeight = screen.height - metrics.optionPopupDialogSideMargin * 2 - titleBarH;
     const int visibleCount = std::clamp(1 + (maxHeight - singleOptionHeight) / (props.buttonHeight + props.gap), 1,
                                         std::min(count, MAX_VISIBLE_OPTIONS));
     const bool follow = followSelection.exchange(false);
@@ -268,12 +278,24 @@ class OptionPopup {
       options[row].state = index == selected ? fui::StateFocused : fui::StateNormal;
     }
     props.optionCount = static_cast<uint8_t>(visibleCount);
-    const int16_t height = fui::optionDialogHeight(target, props, width);
-    const fui::Rect dialogRect = fui::centeredRect(screen, fui::Size{width, height});
+    const int16_t bodyHeight = fui::optionDialogHeight(target, props, width);
+    const int16_t totalHeight = static_cast<int16_t>(bodyHeight + titleBarH);
+    const fui::Rect outerRect = fui::centeredRect(screen, fui::Size{width, totalHeight});
+    const fui::Rect dialogRect =
+        inkdeskMode ? fui::Rect{static_cast<int16_t>(outerRect.x + inkdesk::kWindowBorder),
+                                static_cast<int16_t>(outerRect.y + titleBarH),
+                                static_cast<int16_t>(outerRect.width - inkdesk::kWindowBorder * 2),
+                                static_cast<int16_t>(bodyHeight - inkdesk::kWindowBorder)}
+                    : outerRect;
+
+    if (inkdeskMode) {
+      inkdesk::drawModalFrame(renderer, Rect{outerRect.x, outerRect.y, outerRect.width, outerRect.height},
+                              title.empty() ? "Menu" : title.c_str(), true);
+    }
 
     // Chrome guard first, options after: route() scans newest-first, so the
     // option buttons win inside the dialog and the guard absorbs the rest.
-    frame.hit(dialogRect, ACTION_CHROME, 0, fui::InputTouch);
+    frame.hit(outerRect, ACTION_CHROME, 0, fui::InputTouch);
     fui::optionDialog(frame, dialogRect, props);
     if (visibleCount < count) {
       constexpr int16_t barWidth = 4;

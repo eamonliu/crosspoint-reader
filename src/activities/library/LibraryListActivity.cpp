@@ -21,6 +21,7 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "components/themes/inkdesk/InkDeskChrome.h"
 #include "components/icons/headerIcons.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
@@ -957,6 +958,10 @@ void LibraryListActivity::formatAuthorHeading(const std::string& author, std::st
 }
 
 void LibraryListActivity::buildHeader(UiScreen& screen) {
+  if (GUI.isInkDesk()) {
+    inkdesk::drawPanelWindowBackdrop(renderer, headerTitle(), "InkDesk");
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& theme = screen.theme();
   fui::HeaderProps header;
@@ -1047,8 +1052,16 @@ void LibraryListActivity::drawPositionReadout() const {
   // Bottom-right of the viewable area, clear of the bezel and rounded corner.
   const Rect area = UITheme::getContentArea(renderer);
   const int right = std::max(renderer.getScreenWidth() - area.x - area.width, bottomCornerClearance());
-  const int x = renderer.getScreenWidth() - right - width - SIDE_PADDING;
-  const int y = area.y + area.height - metrics.buttonHintsHeight - renderer.getLineHeight(SMALL_FONT_ID);
+  const int pad = GUI.isInkDesk() ? metrics.contentSidePadding : SIDE_PADDING;
+  const int x = renderer.getScreenWidth() - right - width - pad;
+  const int lineH = renderer.getLineHeight(SMALL_FONT_ID);
+  const int y = area.y + area.height - metrics.buttonHintsHeight - lineH;
+  if (GUI.isInkDesk()) {
+    const int winInnerX = inkdesk::kDeskInsetX + inkdesk::kWindowBorder;
+    const int winInnerW = renderer.getScreenWidth() - 2 * inkdesk::kDeskInsetX - inkdesk::kWindowShadow -
+                          2 * inkdesk::kWindowBorder;
+    renderer.fillRect(winInnerX, y - 4, winInnerW, 2, true);
+  }
   renderer.drawText(SMALL_FONT_ID, x, y, buf, true);
 }
 
@@ -1074,9 +1087,9 @@ void LibraryListActivity::drawHoldHelp() const {
   const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
   const Rect area = UITheme::getContentArea(renderer);
   const int left = std::max(area.x, bottomCornerClearance());
+  const int pad = GUI.isInkDesk() ? metrics.contentSidePadding : SIDE_PADDING;
   const int y = area.y + area.height - metrics.buttonHintsHeight - lineHeight;
-  GUI.drawHelpText(renderer,
-                   Rect{left + SIDE_PADDING, y, renderer.getScreenWidth() / 2 - left - SIDE_PADDING, lineHeight}, help);
+  GUI.drawHelpText(renderer, Rect{left + pad, y, renderer.getScreenWidth() / 2 - left - pad, lineHeight}, help);
 }
 
 // OptionPopup is a self-contained modal: it owns the whole frame (hints

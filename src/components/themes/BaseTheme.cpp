@@ -20,6 +20,7 @@
 #include "components/HeaderBackTapTarget.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "components/themes/inkdesk/InkDeskChrome.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookmark.h"
@@ -168,13 +169,17 @@ void BaseTheme::drawProgressBar(const GfxRenderer& renderer, Rect rect, const si
   const int percent = static_cast<int>((static_cast<uint64_t>(current) * 100) / total);
 
   LOG_DBG("UI", "Drawing progress bar: current=%u, total=%u, percent=%d", current, total, percent);
-  // Draw outline
-  renderer.drawRect(rect.x, rect.y, rect.width, rect.height);
+  if (GUI.isInkDesk()) {
+    inkdesk::drawProgressMeter(renderer, rect, percent);
+  } else {
+    // Draw outline
+    renderer.drawRect(rect.x, rect.y, rect.width, rect.height);
 
-  // Draw filled portion
-  const int fillWidth = (rect.width - 4) * percent / 100;
-  if (fillWidth > 0) {
-    renderer.fillRect(rect.x + 2, rect.y + 2, fillWidth, rect.height - 4);
+    // Draw filled portion
+    const int fillWidth = (rect.width - 4) * percent / 100;
+    if (fillWidth > 0) {
+      renderer.fillRect(rect.x + 2, rect.y + 2, fillWidth, rect.height - 4);
+    }
   }
 
   // Draw percentage text centered below bar

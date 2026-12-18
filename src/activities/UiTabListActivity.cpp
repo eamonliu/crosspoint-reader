@@ -7,6 +7,7 @@
 
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
+#include "components/themes/inkdesk/InkDeskChrome.h"
 
 namespace fui = freeink::ui;
 
@@ -183,9 +184,17 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   const fui::Rect frameRect = screen.frame().screen();
   const fui::Rect safeRect = screen.frame().safeRect();
   // The tab background reaches the display edges, but stops before the button labels.
-  const fui::Rect tabRect{static_cast<int16_t>(contentTabRect.x - safeRect.x), contentTabRect.y,
-                          static_cast<int16_t>(contentTabRect.width + frameRect.width - safeRect.width),
-                          contentTabRect.height};
+  fui::Rect tabRect{static_cast<int16_t>(contentTabRect.x - safeRect.x), contentTabRect.y,
+                    static_cast<int16_t>(contentTabRect.width + frameRect.width - safeRect.width),
+                    contentTabRect.height};
+  if (GUI.isInkDesk()) {
+    const int16_t winInnerX = static_cast<int16_t>(inkdesk::kDeskInsetX + inkdesk::kWindowBorder);
+    const int16_t winInnerW =
+        static_cast<int16_t>(frameRect.width - 2 * inkdesk::kDeskInsetX - inkdesk::kWindowShadow -
+                             2 * inkdesk::kWindowBorder);
+    tabRect.x = winInnerX;
+    tabRect.width = winInnerW;
+  }
   // Focused band wash is the Lyra treatment; legacy RoundedRaff keeps the
   // band plain in both states.
   if (tabsFocused && !metrics.tabPillFullSlot) {

@@ -15,6 +15,7 @@
 #include "RecentBooksStore.h"
 #include "components/CoverGridHomeUi.h"
 #include "components/themes/BaseTheme.h"
+#include "components/themes/inkdesk/InkDeskTheme.h"
 #include "components/themes/lyra/Lyra3CoversTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/roundedraff/RoundedRaffTheme.h"
@@ -33,14 +34,31 @@ void UITheme::reload() {
 
 bool UITheme::supportsCoverGrid() { return HalMemory::getPsramHeap().totalBytes > 0; }
 
-bool UITheme::hasCoverGridHome() { return SETTINGS.uiTheme == CrossPointSettings::COVER_GRID && supportsCoverGrid(); }
+bool UITheme::hasCoverGridHome() {
+  if (getInstance().getTheme().isInkDesk()) return false;
+  return SETTINGS.uiTheme == CrossPointSettings::COVER_GRID && supportsCoverGrid();
+}
 
 void UITheme::drawCoverGridHome(CoverGridHomeUi& home) { home.renderUi(); }
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
+#if FREEINK_DEVICE_PAPERDIY || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_X4 || \
+    FREEINK_DEVICE_X3
+  (void)type;
+  LOG_DBG("UI", "Using InkDesk Retro Macintosh theme");
+  currentTheme = std::make_unique<InkDeskTheme>();
+  currentMetrics = &InkDeskMetrics::values;
+  metricsValid = false;
+  return;
+#endif
   if (type == CrossPointSettings::COVER_GRID && !supportsCoverGrid()) type = CrossPointSettings::LYRA;
 
   switch (type) {
+    case CrossPointSettings::UI_THEME::INKDESK:
+      LOG_DBG("UI", "Using InkDesk Retro Macintosh theme");
+      currentTheme = std::make_unique<InkDeskTheme>();
+      currentMetrics = &InkDeskMetrics::values;
+      break;
     case CrossPointSettings::UI_THEME::CLASSIC:
       LOG_DBG("UI", "Using Classic theme");
       currentTheme = std::make_unique<BaseTheme>();
@@ -80,7 +98,7 @@ const ThemeMetrics& UITheme::getMetrics() const {
   const bool hintsHidden = BaseTheme::buttonHintsHidden();
   if (!metricsValid || hintsHidden != metricsForHiddenHints) {
     adjustedMetrics = *currentMetrics;
-    if (hintsHidden) {
+    if (hintsHidden && (!currentTheme || !currentTheme->isInkDesk())) {
       adjustedMetrics.buttonHintsHeight = 0;
     }
     metricsForHiddenHints = hintsHidden;

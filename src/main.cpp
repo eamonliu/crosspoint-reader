@@ -125,6 +125,19 @@ EpdFontFamily notosans18FontFamily(18, &notosans18RegularFont, &notosans18BoldFo
 
 #endif  // OMIT_FONTS
 
+#if FREEINK_DEVICE_PAPERDIY || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_X4 || \
+    FREEINK_DEVICE_X3
+EpdFont smallFont(&inkdesk_monaco_8);
+EpdFontFamily smallFontFamily(8, &smallFont);
+
+EpdFont ui10RegularFont(&inkdesk_geneva_10);
+EpdFont ui10BoldFont(&inkdesk_chicago_10_bold);
+EpdFontFamily ui10FontFamily(10, &ui10RegularFont, &ui10BoldFont);
+
+EpdFont ui12RegularFont(&inkdesk_chicago_12);
+EpdFont ui12BoldFont(&inkdesk_chicago_12);
+EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
+#else
 EpdFont smallFont(&ubuntu_8_regular);
 EpdFontFamily smallFontFamily(8, &smallFont);
 
@@ -135,6 +148,10 @@ EpdFontFamily ui10FontFamily(10, &ui10RegularFont, &ui10BoldFont);
 EpdFont ui12RegularFont(&ubuntu_12_regular);
 EpdFont ui12BoldFont(&ubuntu_12_bold);
 EpdFontFamily ui12FontFamily(12, &ui12RegularFont, &ui12BoldFont);
+#endif
+
+static bool sleepRequestedFromUi = false;
+void requestSystemSleep() { sleepRequestedFromUi = true; }
 
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
 RTC_NOINIT_ATTR uint32_t silentRebootMagic;
@@ -1236,6 +1253,12 @@ void loop() {
     }
     screenshotButtonsReleased = true;
     screenshotComboActive = false;
+  }
+
+  if (sleepRequestedFromUi) {
+    sleepRequestedFromUi = false;
+    enterDeepSleep();
+    return;
   }
 
   if (mappedInputManager.wasPowerReleaseConsumed()) {

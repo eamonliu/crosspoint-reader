@@ -1,4 +1,5 @@
 #pragma once
+#include <atomic>
 #include <functional>
 #include <vector>
 
@@ -44,6 +45,11 @@ class HomeActivity final : public Activity {
   std::vector<RecentBook> recentBooks;
   const HomeMenuItem initialMenuItem;
   const bool cleanInitialRefresh;
+  // InkDesk cat-tail partial-window animation state (active on Home desktop only).
+  std::atomic<uint8_t> inkdeskTailFrame{0};
+  std::atomic<bool> inkdeskTailOnlyUpdate{false};
+  unsigned long inkdeskTailNextMs = 0;
+  unsigned long inkdeskTailActiveUntilMs = 0;
 
   // Convert HomeMenuItem to menu index (used in onEnter)
   static int menuItemToIndex(HomeMenuItem item, HomeMenuItem slot) {

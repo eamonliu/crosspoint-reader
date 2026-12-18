@@ -28,6 +28,7 @@
 #include "CrossPointState.h"
 #include "activities/reader/ReaderUtils.h"
 #include "components/UITheme.h"
+#include "components/themes/inkdesk/InkDeskChrome.h"
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
@@ -888,6 +889,34 @@ void SleepActivity::renderDefaultSleepScreen() const {
   const auto pageHeight = renderer.getScreenHeight();
 
   renderer.clearScreen();
+  if (GUI.isInkDesk()) {
+    // Authentic InkDesk sleep screen: 2x desk illustration + Sleeping Mac + status text.
+    const int sceneW = inkdesk_art::kSceneWidth * 2;
+    const int sceneH = inkdesk_art::kSceneHeight * 2;
+    const int sceneX = (pageWidth - sceneW) / 2;
+    const int sceneY = (pageHeight - sceneH) / 2 - 76;
+    renderer.fillRect(0, sceneY - 2, pageWidth, 2, true);
+    inkdesk::drawBitmap1Bit(renderer, inkdesk_art::kSceneDesk, inkdesk_art::kSceneWidth, inkdesk_art::kSceneHeight,
+                            sceneX, sceneY, 2, false);
+    renderer.fillRect(0, sceneY + sceneH, pageWidth, 2, true);
+
+    const int brandY = sceneY + sceneH + 46;
+    const char* brand = "InkDesk";
+    const int brandW = renderer.getTextWidth(UI_12_FONT_ID, brand);
+    const int brandH = renderer.getLineHeight(UI_12_FONT_ID);
+    const int totalBrandW = 64 + 14 + brandW;
+    const int brandX = (pageWidth - totalBrandW) / 2;
+    inkdesk::drawMaskedIcon(renderer, inkdesk_art::kIconSleep, brandX, brandY, 2, false);
+    renderer.drawText(UI_12_FONT_ID, brandX + 64 + 14, brandY + (64 - brandH) / 2, brand, true);
+
+    renderer.drawCenteredText(SMALL_FONT_ID, brandY + 86, "Sleeping  -  Press Power to Wake");
+
+    if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT) {
+      renderer.invertScreen();
+    }
+    renderer.displayBuffer(kSleepClean);
+    return;
+  }
   renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
   renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSPOINT), true, EpdFontFamily::BOLD);
   renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_SLEEPING));
