@@ -9,15 +9,11 @@
 - **M5Stack PaperDIY Complete Kit Port**: Full support for the ESP32-S3R8 + 4.7″ 960×540 ET047TC1 8-bit parallel e-paper display (`LgfxEpdDriver` / `M5GFX`), M5PM1 power management IC (I2C battery voltage, charging status, EPD power rail, power button & shutdown), SPI microSD + USB-MSC, and two-button (`DigitalTwoButton`) navigation.
 - **Full Xteink Family Support**: Preconfigured InkDesk builds for **Xteink X3 & X4** (ESP32-C3), **Xteink X4 Classic** (ESP32-S3 buttons-only), and **Xteink X4 Pro** (ESP32-S3 with GT911 touchscreen tap support on the InkDesk desktop + frontlight).
 
-### InkDesk UI Preview
+### InkDesk on Hardware
 
-| Desktop Home | Library | File Browser | Reader |
+| Live Demo (Xteink X4 Pro) | Desktop Home | Settings | Device Info |
 | :---: | :---: | :---: | :---: |
-| ![Desktop Home](./docs/images/inkdesk/01-desktop-home.png) | ![Library](./docs/images/inkdesk/02-library.png) | ![File Browser](./docs/images/inkdesk/03-files.png) | ![Reader](./docs/images/inkdesk/04-reader.png) |
-
-| Reader Menu | Settings | Wi-Fi Transfer | Sleep Screen |
-| :---: | :---: | :---: | :---: |
-| ![Reader Menu](./docs/images/inkdesk/05-reader-menu.png) | ![Settings](./docs/images/inkdesk/06-settings.png) | ![Wi-Fi Transfer](./docs/images/inkdesk/07-wifi-transfer.png) | ![Sleep Screen](./docs/images/inkdesk/08-sleep.png) |
+| ![InkDesk Live Demo](./docs/images/inkdesk/demo.gif) | ![InkDesk Desktop Home](./docs/images/inkdesk/photo-desktop.jpg) | ![InkDesk Settings](./docs/images/inkdesk/photo-settings.jpg) | ![InkDesk About](./docs/images/inkdesk/photo-about.jpg) |
 
 ### Supported Devices & Prebuilt Firmware
 
